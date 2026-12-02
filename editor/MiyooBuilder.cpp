@@ -398,6 +398,7 @@ bool MiyooBuilder::GenerateBuildFiles(const std::string& projectPath, const Plat
     options.engineLogsAlways = false;
     options.enableLogging = m_BuildOptions.enableLogging;
     options.enableInternalLogging = m_BuildOptions.enableInternalLogging;
+    options.development = m_BuildOptions.development;
     options.platformFlagsOwnOptimisation = true;
 
     std::string error;

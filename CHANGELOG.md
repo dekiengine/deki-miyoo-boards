@@ -3,6 +3,12 @@
 Notable changes to `deki-miyoo-boards`. Engine and editor changes are in the
 [engine changelog](https://github.com/dekiengine/deki-engine/blob/master/CHANGELOG.md).
 
+## Unreleased
+
+### Added
+- Development builds: the Build panel's Development Build reaches the game
+  (`DEKI_DEVELOPMENT`), so the editor's Frame Debugger can take its frames.
+
 ## 0.40.0
 
 ### Changed
