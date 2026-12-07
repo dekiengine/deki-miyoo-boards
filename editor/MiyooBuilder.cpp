@@ -73,10 +73,10 @@ std::vector<std::string> MiyooSplitFlags(const std::string& flags)
     }
     return out;
 }
+}  // namespace
 
-// True when `path` is a 32-bit little-endian ELF for ARM (e_machine 40): what
-// the Miyoo runs. Anything else means the cross compiler was not used.
-bool MiyooIsArmElf(const fs::path& path)
+// A 32-bit little-endian ELF for ARM is e_machine 40.
+bool MiyooBuilder::IsArmElf(const fs::path& path)
 {
     std::ifstream in(path, std::ios::binary);
     unsigned char h[20] = {};
@@ -87,7 +87,6 @@ bool MiyooIsArmElf(const fs::path& path)
     return h[0] == 0x7f && h[1] == 'E' && h[2] == 'L' && h[3] == 'F' && h[4] == 1 /* 32-bit */ &&
            h[5] == 1 /* little-endian */ && h[18] == 40 && h[19] == 0;
 }
-}  // namespace
 
 MiyooBuilder::MiyooBuilder()
 {
@@ -519,7 +518,7 @@ void MiyooBuilder::DoBuild(const std::string& projectPath, BuildOutputCallback o
     }
 
     const fs::path executable = fs::path(buildDir) / "build" / "bin" / "Release" / "DekiGame";
-    if (!MiyooIsArmElf(executable))
+    if (!IsArmElf(executable))
     {
         Fail(executable.string() + " is not an ARM Linux executable, so the cross compiler was not used. Clean the "
                                    "build and build again.",

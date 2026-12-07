@@ -100,6 +100,10 @@ public:
     /// Where the installed cross compiler's bin/ folder is.
     static std::string CompilerBinDir();
 
+    /// True when `path` is a 32-bit little-endian ARM ELF, what the Miyoo
+    /// runs. Anything else means the cross compiler was not used.
+    static bool IsArmElf(const std::filesystem::path& path);
+
 private:
     MiyooHostTools m_HostTools;
 

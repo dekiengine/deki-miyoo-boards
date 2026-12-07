@@ -15,6 +15,7 @@
 
 #include <deki-editor/build/BuilderDispatch.h>
 #include <deki-editor/build/PlatformConfig.h>
+#include <deki/LogSystem.h>
 
 #include <nlohmann/json.hpp>
 
@@ -229,6 +230,32 @@ TEST(MiyooBuilder, TheHostToolsGccVersionIsReadFromDumpVersion)
     EXPECT_EQ(MiyooHostTools::GccMajor("15"), 15);
     EXPECT_EQ(MiyooHostTools::GccMajor("gcc"), -1);
     EXPECT_EQ(MiyooHostTools::GccMajor(""), -1);
+}
+
+// The last check of a build: a game the host compiler built, because the
+// toolchain file was not used, is caught before it is packed rather than on
+// the handheld as an app that will not start.
+TEST(MiyooBuilder, OnlyAnArmExecutableCountsAsBuiltForTheMiyoo)
+{
+    TempDir dir;
+    auto elf = [&](const char* name, uint8_t elfClass, uint16_t machine)
+    {
+        std::string header(64, '\0');
+        header.replace(0, 4, "\177ELF");
+        header[4] = static_cast<char>(elfClass);
+        header[5] = 1;  // little-endian
+        header[6] = 1;
+        header[16] = 2;  // an executable
+        header[18] = static_cast<char>(machine & 0xFF);
+        header[19] = static_cast<char>(machine >> 8);
+        Write(dir.Path() / name, header);
+        return dir.Path() / name;
+    };
+    EXPECT_TRUE(MiyooBuilder::IsArmElf(elf("arm", 1, 40)));
+    EXPECT_FALSE(MiyooBuilder::IsArmElf(elf("x86-64", 2, 62)));
+    EXPECT_FALSE(MiyooBuilder::IsArmElf(elf("i386", 1, 3)));  // 32-bit too: only the machine differs
+    Write(dir.Path() / "DekiGame.exe", "MZ" + std::string(62, '\0'));
+    EXPECT_FALSE(MiyooBuilder::IsArmElf(dir.Path() / "DekiGame.exe"));
 }
 
 // --- The generated CMake ---
@@ -550,6 +577,37 @@ TEST(MiyooCards, AnInstallPutsTheAppInAppAndChecksIt)
     EXPECT_EQ(entries, 2u);
 }
 
+// The check reads back what landed on the card. A file cut short (a full
+// card) or changed (a failing one) between the copy and the check stops the
+// install, says which, and leaves nothing behind.
+TEST(MiyooCards, AFileTheCardDidNotKeepStopsTheInstall)
+{
+    struct Case
+    {
+        const char* landed;
+        const char* says;
+    };
+    for (const Case& c : { Case{ "\177EL", "did not copy whole" },  // the game is "\177ELF game"
+                           Case{ "\177ELF gamf", "reads back different" } })
+    {
+        TempDir dir;
+        const fs::path app = MakeApp(dir.Path(), "My_Game");
+        const fs::path card = MakeCard(dir.Path() / "card");
+        auto spoil = [&](float, const std::string& text)
+        {
+            if (text == "Checking DekiGame")
+            {
+                Write(card / "App" / ".My_Game.deki-install" / "DekiGame", c.landed);
+            }
+        };
+        std::string error;
+        EXPECT_FALSE(InstallMainUiApp(app, card, "My_Game", nullptr, spoil, nullptr, error));
+        EXPECT_TRUE(Contains(error, "DekiGame") && Contains(error, c.says)) << error;
+        EXPECT_FALSE(fs::exists(card / "App" / "My_Game"));
+        EXPECT_FALSE(fs::exists(card / "App" / ".My_Game.deki-install"));
+    }
+}
+
 TEST(MiyooCards, ReinstallingReplacesTheEditorsOwnApp)
 {
     TempDir dir;
@@ -666,7 +724,13 @@ TEST_F(MiyooBuildFilesTest, APackageWithItsOwnMainStopsTheBuildNamingIt)
     const fs::path pkg = m_Dir.Path() / "packages" / "deki-miyoo-boards";
     Write(pkg / "OldEntry.cpp", "int main(int argc, char* argv[])\n{\n    return 0;\n}\n");
     builder.SetBuildOptions({});
-    EXPECT_FALSE(builder.GenerateBuildFiles(m_Dir.Path().string(), MiyooMini(), { "DEKI_PACKAGE_MIYOO" }));
+    std::string logged;
+    Deki::LogSystem::SetLogCallback([&](Deki::LogLevel, const std::string& message, const char*, int)
+                                    { logged += message + "\n"; });
+    const bool generated = builder.GenerateBuildFiles(m_Dir.Path().string(), MiyooMini(), { "DEKI_PACKAGE_MIYOO" });
+    Deki::LogSystem::SetLogCallback(nullptr);
+    EXPECT_FALSE(generated);
+    EXPECT_TRUE(Contains(logged, "'deki-miyoo-boards' defines main() (OldEntry.cpp)")) << logged;
 }
 
 // A game built as a program shuts its packages down when it quits, freeing
