@@ -710,7 +710,7 @@ void MiyooBuilder::DoDeploy(const std::string& projectPath, const std::string& c
 
 extern "C"
 {
-    DEKI_BUILDER_API const DekiBuilderAbi* DekiBuilderGetAbi(void)
+    DEKI_BUILDER_API const DekiBuilderAbi* DekiBuilderGetAbi()
     {
         static const DekiBuilderAbi kAbi =
             DekiBuilderThisAbi(static_cast<uint32_t>(sizeof(DekiEditor::PlatformConfig)),
@@ -718,17 +718,17 @@ extern "C"
         return &kAbi;
     }
 
-    DEKI_BUILDER_API const char* DekiBuilderGetName(void)
+    DEKI_BUILDER_API const char* DekiBuilderGetName()
     {
         return "Miyoo Builder";
     }
 
-    DEKI_BUILDER_API const char* DekiBuilderGetVersion(void)
+    DEKI_BUILDER_API const char* DekiBuilderGetVersion()
     {
         return "1.0.0";
     }
 
-    DEKI_BUILDER_API int DekiBuilderGetBuilderCount(void)
+    DEKI_BUILDER_API int DekiBuilderGetBuilderCount()
     {
         return 1;
     }
